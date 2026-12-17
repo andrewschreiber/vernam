@@ -1,0 +1,747 @@
+{
+ "date": "2026-12-07",
+ "note": "Raw Fable audit output (unverified). Verify + prune steps not run yet.",
+ "areas": {
+  "desktop": {
+   "findings": [
+    {
+     "id": "D1",
+     "severity": "high",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/runtime.preload.ts",
+     "line": 51,
+     "summary": "A pad chat silently becomes a plain Signal chat when the pad registry cannot be read or is gone. readRegistry() catches every store/vault error and returns {} (lines 59-66), and returns {} when the store folder is missing. hasPadWith() is then false, so vernamComposerGate returns 'signal', vernamPrepareOutgoing returns the row unchanged, vernamBlocksEdit returns false and the link-preview gate is off. This contradicts the rule in model.std.ts ('no silent fallback to plain Signal').",
+     "scenario": "(a) macOS asks for the 'Vernam Safe Storage' Keychain item at start and the user clicks Deny, or safeStorage is unavailable: vault.main.ts replies ok:false, getMeta throws, registry = {}. The user types in a chat that has a pad; the text is sent with Signal encryption only, is stored in messages.body, indexed by search and fetched for link previews, with no warning. Incoming pad messages show only the stub. (b) userData is restored from Time Machine: userData/vernam is excluded, Signal's database returns, every former pad chat sends clear Signal text. Read from the code; not run in Electron.",
+     "fix": "Fail closed. Keep a non-secret 'this chat has a pad' marker outside the vault (for example a conversation attribute in Signal's database, or a plain list of peer ACIs next to key-id). When the marker is set and the registry or pad cannot be read, block sends, edits and previews in that chat and show why. Never map a read error to 'no pad'."
+    },
+    {
+     "id": "D2",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/state/smart/CompositionArea.preload.tsx",
+     "line": 143,
+     "summary": "Select mode bypasses the forward block on pad messages. vernamMessageProps sets canForward:false only in the bubble props, but areSelectedMessagesForwardable uses the upstream canForward(attributes) (ts/state/selectors/message.preload.ts:2715), which knows nothing about Vernam. toggleForwardMessagesModal then builds the draft from messagePropsSelector (ts/state/ducks/globalModals.preload.ts:1038-1041), whose text is the opened pad plaintext.",
+     "scenario": "The user selects one or more pad messages (menu, Select), presses Forward and picks a chat without a pad or a group. The pad plaintext is sent as an ordinary Signal message and is written to messages.body, the search index and backups. props.preload.ts says a forward 'would carry only the stub'; through this path it carries the plaintext. Read from the code; not run.",
+     "fix": "Add a Vernam check to canForward (isVernamMessage(message)) with a // VERNAM: hook, or make toggleForwardMessagesModal refuse ids that have a Vernam record. Add the hook to the hook list."
+    },
+    {
+     "id": "D3",
+     "severity": "medium",
+     "category": "correctness",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/hooks.preload.ts",
+     "line": 396,
+     "summary": "The receive crash window (STATUS gap 4, closed on both phones) is open on Desktop. The keep callback stores the plaintext under Signal's message id, but that id is random per delivery (ts/background.preload.ts:3156 and 3580, generateMessageId; handleDataMessage.preload.ts:394). The pad range is consumed before Signal saves the row. There is also no sweep of records without a row (grep 'sweep|orphan' in ts/vernam: no match).",
+     "scenario": "A pad text arrives. openInline stores the text under id A and the core consumes the range. The app crashes, or any later step of handleDataMessage throws, before saveAndNotify. Signal redelivers the envelope from its unprocessed table with a new id B. decrypt now fails with Replay, so the row shows 'could not open it (Replay)'. The plaintext stays in the Vernam store under A forever, and the user never sees the message.",
+     "fix": "Key the kept copy by a stable value (author ACI + sent timestamp, or SHA-256 of the envelope) as iOS does (message id and envelope id). On Replay, look the envelope up and move the record to the new row. Add a start-up sweep that deletes records whose message row does not exist."
+    },
+    {
+     "id": "D4",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/state/ducks/composer.preload.ts",
+     "line": 1661,
+     "summary": "Text typed in a pad chat is saved as a composer draft in Signal's database before it is sent. saveDraft (debounced 100 ms) writes draft: messageText to the conversation row. No Vernam hook touches drafts (grep 'draft' in ts/vernam shows only comments). The same grep finds no draft handling in the Android Vernam code or the iOS carrier code; I did not trace the phone draft tables.",
+     "scenario": "The user types a pad message and waits, switches chat or quits. The plaintext is in conversations.json in Signal's SQLCipher database (outside the Vernam store, not covered by the store key, not shredded). An unsent draft stays there with no time limit, and the conversation list shows it. This contradicts 'the Vernam store: the only place pad plaintext lives on Desktop' (store.node.ts header) and gap 2 ('pad text out of Signal's table').",
+     "fix": "In a pad chat keep the draft in memory or in the Vernam store: hook saveDraft (and the draft restore) with isPadConversationId, and write no draft text to the conversation row. Check the phone forks' draft tables the same way."
+    },
+    {
+     "id": "D5",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "app/main.main.ts",
+     "line": 2122,
+     "summary": "The database-error dialog's 'Delete all data and restart' does not wipe Vernam data. It calls only sql.removeDB() and userConfig.remove(). userData/vernam (pads, wrap keys, the text store with every opened message, tmp) stays. The fix c2562b63f covered deleteAllData.preload.ts and the removeAllData event only.",
+     "scenario": "The database fails to open, the user picks 'Delete all data and restart' and links again (the same or another account). createAccount finds no earlier account, so removeAllData does not fire and vernamWipe never runs. All pad plaintext of the deleted database stays on disk under orphan message ids, openable with the Keychain key, with no way to remove it in the app. The old pads stay registered for the same peer ACIs.",
+     "fix": "In that branch also remove getVernamDir() (rmSync as in the vault 'wipe' op) before the relaunch, with a // VERNAM: hook. Add it to desktop.md 15."
+    },
+    {
+     "id": "D6",
+     "severity": "medium",
+     "category": "consistency",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/engine.node.ts",
+     "line": 220,
+     "summary": "Control envelopes make visible chat rows on Desktop, and Desktop's own control has a different shape from the phones'. (1) With no pad, a tag mismatch or a refused open, openInline stores 'nopad'/'failed' and returns 'kept'; handleDataMessage then sets the stub body on the row, so even a body-less control becomes a message row with a notification. Android fixed this ('a refused or pad-less control envelope makes no chat row', 8ca7cebb54). (2) controlSend.preload.ts:39 sends RETIRE with body = stub, while Android (VernamControlSender.kt:98, DataMessage(timestamp) only) and iOS (VernamControlMessage.swift: 'carries no body') send controls with no body so that official clients drop them.",
+     "scenario": "The user links Vernam Desktop and copies the pad for chat X only (or for none). Every ACK (launch, then every 6 h per pad on Android), LOW, SPLIT and REVOKE in chat Y arrives with field 22094; Desktop shows a row '🔒 Vernam message: no pad on this device' and notifies each time. Official Signal Desktop drops the same message as empty. In the other direction, a RETIRE sent from Desktop shows a '🔒 Vernam message' bubble on the peer's official linked devices.",
+     "fix": "Read the envelope header before the pad: region 5/6 or bucket code 0x40 means control. For a control with no pad or a refused open, keep the envelope for retry without a row (return 'drop'), or drop it. Send controls with no body, as the phones do, and state the body-less control shape in SPEC 3."
+    },
+    {
+     "id": "D7",
+     "severity": "medium",
+     "category": "consistency",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/engine.node.ts",
+     "line": 395,
+     "summary": "Desktop cannot read a long pad text from iOS and cannot send one. iOS seals text over the 16 KiB bucket as a B_* carrier whose inner type is text/x-signal-plain with an empty file name (vernam-ios SignalServiceKit/Vernam/Carrier/VernamFiles.swift:159-163). Desktop's openFile stores every carrier as a file record, and displayText shows '📎 <name> (<size>)'; there is no UI to open a pad file (STATUS lists only the missing save UI). On send, sealText calls encryptText, which fails with MessageTooLarge above the 16 KiB bucket (vernam-otp pad.rs:450).",
+     "scenario": "The iPhone peer sends a 20 KiB pad text. Desktop downloads the carrier, opens it, and shows '📎  (20.0 KB)' with a lock badge; the text cannot be read on Desktop. A 20 KiB text typed on Desktop is stored, then every send attempt fails, and the row stays as a failed stub.",
+     "fix": "In openFile's keep callback, when the inner content type is text/x-signal-plain, store the bytes as record.text. In sealText, fall back to encryptFile with that type when encryptText returns MessageTooLarge (up to the 64 KiB iOS limit). Write the rule into SPEC 2.9/3 so all three forks share it."
+    },
+    {
+     "id": "D8",
+     "severity": "medium",
+     "category": "robustness",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/props.preload.ts",
+     "line": 69,
+     "summary": "A pad file carrier that is not auto-downloaded can never be opened. vernamMessageProps removes the carrier attachment from the bubble, so there is no download control. The carrier counts as 'documents' in ts/util/queueAttachmentDownloads.preload.ts:611-618 and is skipped when that auto-download setting is off. iOS downloads carriers past the auto-download setting; Desktop has no such hook.",
+     "scenario": "The user turns off Settings, Data usage, auto-download for documents (or a download fails or is too large for auto-download). A pad file arrives. The row shows only '🔒 Vernam message' with no file card and no button; vernamOpenCarrierAttachment never runs.",
+     "fix": "Queue carrier attachments as a manual download regardless of the setting (hook in queueAttachmentDownloads: isCarrierAttachment => download), and show a 'download' or 'retry' state in the bubble when the carrier is not on disk."
+    },
+    {
+     "id": "D9",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/vaultStore.node.ts",
+     "line": 77,
+     "summary": "Crypto-shredding on Desktop rests on overwriting files, which SPEC 2.3 says it must not ('rests on keystore key destruction, not on overwriting flash'). Every wrap key and counter is a file sealed with one long-lived safeStorage key; destroy() is shred() = overwrite + unlink (durable.node.ts:40). APFS is copy-on-write and macOS keeps local snapshots of the whole volume, which tmutil addexclusion does not prevent. The safeStorage key never rotates. STATUS and desktop.md 10 mention only the counter rollback, not this.",
+     "scenario": "A message is opened and its chunk punctured; the old wrap key file is 'destroyed'. An attacker who later gets the disk and the login Keychain reads the old key file from an APFS local snapshot or from unreused blocks, unseals it with 'Vernam Safe Storage', opens the old state file (also still on disk) and recovers the punctured key-tree nodes and so the consumed pad bytes.",
+     "fix": "Store each wrap key as its own Keychain item (delete is a real delete), for example through a small keychain call in vernam-node or a helper in the main process, and keep only the sealed state on disk. Until then, list the limit in STATUS 'Missing' next to gap 7 and in the Settings text."
+    },
+    {
+     "id": "D10",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/engine.node.ts",
+     "line": 334,
+     "summary": "Pad file plaintext is written unencrypted to userData/vernam/tmp on every sealFile (writeDurably(input, plaintext), line 337) and every openFile (decryptFile output, line 395). Signal's own attachment store is encrypted at rest (createEncryptedReader/Writer), so a pad-protected file gets weaker at-rest handling than a Signal-only file. shred() cannot overwrite in place on APFS, and a crash leaves the file until the next start.",
+     "scenario": "The user sends a 10 MiB document over the pad. Its full plaintext is fsynced to tmp/<hex>, then 'shredded'. The blocks stay readable in free space and in local APFS snapshots; on a Mac without FileVault they are plain on disk.",
+     "fix": "Avoid the plaintext file: add a buffer-based framed seal/open to vernam-node (VFM1 over memory, at most 16 MiB), or encrypt the temp file under a per-run key. At least state the limit in desktop.md."
+    },
+    {
+     "id": "D11",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/padPanel.preload.ts",
+     "line": 324,
+     "summary": "Kept envelopes are retried only after a pad install. vernamRetryKept has one caller (confirmMatch). A 'pending' record (vault or I/O failure) is never retried at start or later. openFile marks every error 'failed', also retryable ones (lines 379-385, 409-414), and retryKept looks only at 'nopad' file records. If the keep callback throws (store.put fails), the hook catches, no record exists, and the envelope is gone because Signal's row does not keep field 22094 (hooks.preload.ts:405-409).",
+     "scenario": "The Keychain is locked for a moment while a pad text arrives. The record is 'pending' and the bubble says 'waiting for the pad vault'. The vault works again one second later, but the message never opens unless the user installs another pad copy. The pad range is unconsumed and the envelope is in the store, so it could open.",
+     "fix": "Call vernamRetryKept at start-up after the first successful vault use and after each successful open. Treat retryable errors in openFile as 'pending' and include them in the retry. When the store write fails, keep the raw envelope somewhere that does not need the vault."
+    },
+    {
+     "id": "D12",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/padPanel.preload.ts",
+     "line": 228,
+     "summary": "A full pad copy can stay on disk unregistered. The received pad is complete on disk (with its wrap keys in the vault) while the verify screen shows. Nothing removes pad folders that the registry does not name: runtime.preload.ts has no start-up sweep, unlike Android's PadDirs. A failed receive is removed with rmSync (removePadDir), not shredded, and its wrap keys are not destroyed.",
+     "scenario": "The phone finishes the copy, Desktop shows the 4 words, and the app quits or crashes (or the pairing is dropped and install then fails). userData/vernam/pads/<hex> keeps every unused pad byte and vault/keys keeps its wrap key, forever, with no UI to delete them short of 'Delete all data'.",
+     "fix": "At start, shred every folder under pads/ that the registry does not name (open and shred, else rm), and destroy vault keys no pad state references. Use PendingPad.discard on every failure path."
+    },
+    {
+     "id": "D13",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam-desktop",
+     "file": "ts/vernam/padView.std.ts",
+     "line": 99,
+     "summary": "Desktop never sends queued controls. No code calls takeDueControls or takePendingControls (grep in ts/vernam: no match), so a SUBEPOCH that the core queues after a rollback (SPEC 2.10) never leaves. The panel shows the pendingControls count but nothing sends it. STATUS says only 'no ACK, LOW or RELEASE'.",
+     "scenario": "Desktop's pad state is rolled back (vault counter above state_version) or a peer ACK shows a rollback. The core skips its entries and queues SUBEPOCH. The peer and the phone never get it, so they do not abandon and puncture the skipped range; the panel shows 'pending controls: n' with no end.",
+     "fix": "After each send and open, send takeDueControls() through sendVernamControl (peer and own devices). Add SUBEPOCH/EPOCH to the STATUS 'Controls it does not send' line until then."
+    },
+    {
+     "id": "D14",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "crates/vernam-node/src/transfer.rs",
+     "line": 75,
+     "summary": "The Node observer accepts every transfer header (on_header returns true). Desktop has no free-space check before a copy of up to 8 GiB is written; both phones refuse a pad that does not fit (Android pad + 256 MiB, iOS free-space check at the header).",
+     "scenario": "The phone sends a 6 GiB pad to a Mac with 3 GiB free. Desktop writes until the disk is full, the receive fails late with Io, and the phone has already marked that device number exported, so it must be revoked and a new number assigned.",
+     "fix": "Pass the header (total length) to a JS callback or check free space in Rust (statvfs through std is not available; use fs2/rustix) and refuse before the first chunk."
+    },
+    {
+     "id": "D15",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam",
+     "file": "docs/integration/desktop.md",
+     "line": 6,
+     "summary": "Docs do not match the four repos. (1) SPEC-v0 section 1 lists three repos and 'the two client forks', and says unsafe is allowed only in vernam-ffi; vernam-desktop and vernam-node (no workspace lints, Cargo.toml comment) are missing. (2) README.md:31 and OVERVIEW.md:46 say 'Desktop: not decided'. (3) desktop.md sections 0, 9, 13, 14 still describe the plan: 'No app code is changed yet', 'receive-only until SPLIT exists', open issues 1-4 that are closed, and a hook in AttachmentDownloadManager.preload.ts (the hook is in ts/messageModifiers/AttachmentDownloads.preload.ts). (4) desktop.md 11.2 says updatesUrl and both update keys are set to empty; config/default.json still has updatesUrl and both keys (only production.json changed and autoUpdateDisabled returns true). (5) vernam-node lib.rs, README and Cargo description say 'Electron's main process'; Desktop loads the addon in the main window's preload (check-vernam-node.mjs says so). (6) transfer.rs:163 says the pairing is kept 'in safeStorage'; it is kept in the Vernam store. (7) STATUS iOS gap 5 says 5 commits to 26c4c51f847; the branch head is bd33a1085cb (46 commits). (8) SPEC 3 does not state that phones send controls with no body.",
+     "scenario": "A reader who follows desktop.md 0/14 concludes that Desktop cannot send and that SPLIT is open; a reader of SPEC 1 concludes that no unsafe-exempt crate besides vernam-ffi exists; the next rebase checks the wrong file for the carrier hook.",
+     "fix": "Update SPEC 1 and 3, README and OVERVIEW. Cut desktop.md sections 0-14 down to what is still a map (hook points) and move the rest to history, or mark each stale paragraph. Blank updatesUrl and the keys as the doc says, or change the doc."
+    }
+   ],
+   "prune": [
+    {
+     "repo": "vernam-desktop",
+     "path": "ts/vernam/controlSend.preload.ts",
+     "what": "The 'own-devices' audience (ControlAudience union member and the sendSyncMessage branch, lines 51-71). It exists for RELEASE, which Desktop does not send.",
+     "evidence": "grep -rn \"own-devices\\|sendVernamControl\" ts: the only call is padPanel.preload.ts:98 with 'peer'. grep '.release()' in ts/vernam: no match."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-node/src/pad.rs",
+     "what": "Binding surface with no caller: carrier_attachment and pad_tag_for (lib.rs), encrypt_ack, take_pending_controls, controls_pending, add_device, revoke_device, PadSource.byte_len; in transfer.rs ReceiverPairing.is_spent and PendingPad.pad_id. Keep encrypt_acks, take_due_controls and release only if STATUS Next 8 (Desktop controls) is still planned.",
+     "evidence": "grep for carrierAttachment, padTagFor, encryptAck, takePendingControls, controlsPending, addDevice, revokeDevice, isSpent, byteLen, '.padId()' in vernam-desktop/ts/vernam (code and tests): 0 matches each. crates/vernam-node/test/roundtrip.mjs (67 lines) uses none of them."
+    },
+    {
+     "repo": "vernam-desktop",
+     "path": "ts/vernam/carrier.std.ts",
+     "what": "VERNAM_CARRIER_CONTENT_TYPE and VERNAM_CARRIER_FILE_NAME duplicate the core constants that the addon already exports (carrierAttachment(), SealedFile.carrier). Use one source: either call the addon and drop the constants, or drop carrier_attachment from the binding.",
+     "evidence": "vernam/crates/vernam-ffi/src/file.rs:19-21 define the same strings; encryptFile returns them in SealedFile.carrier, which engine.node.ts ignores (grep 'SealedFile|envelopeLen' in ts/vernam: 0)."
+    },
+    {
+     "repo": "vernam-desktop",
+     "path": "ts/vernam/vault.main.ts",
+     "what": "getVernamDir is exported but used only inside this file. registerPad and unregisterPad in runtime.preload.ts are exported but used only inside runtime.preload.ts.",
+     "evidence": "grep -rn \"getVernamDir\" ts: 3 hits, all in vault.main.ts. grep -rn \"registerPad\\b|unregisterPad\" ts (no tests): 5 hits, all in runtime.preload.ts."
+    },
+    {
+     "repo": "vernam-desktop",
+     "path": "ts/vernam/padView.std.ts",
+     "what": "PadView.pendingControls and its row in VernamPadPanel.dom.tsx (lines 82-85): a count of queued controls that no code ever sends (finding D13). Remove it, or wire the send.",
+     "evidence": "grep -rnE \"takeDueControls|takePendingControls|controlsPending\" ts/vernam: 0 matches; pendingControls appears only in padView.std.ts and VernamPadPanel.dom.tsx."
+    },
+    {
+     "repo": "vernam",
+     "path": "docs/integration/desktop.md",
+     "what": "Sections 0, 9, 13 and 14 are the pre-implementation plan and contradict section 15 and STATUS: 'No app code is changed yet' (line 6), 'receive-only until SPLIT exists' (section 0), section 9 '[spec]' items that SPEC 2.10/5.6 now define, open issues 1-4 (closed), and the 'about 15 hooks' list with a wrong file name.",
+     "evidence": "STATUS 'Desktop' says stages 1-3 are in code and 34 upstream files carry hooks (git grep -l 'VERNAM:' outside ts/vernam: 34). desktop.md 14.1 still says 'Until then Desktop is receive-only'."
+    },
+    {
+     "repo": "vernam",
+     "path": "README.md",
+     "what": "Stale lines 'Desktop: not decided' (README.md:31) and 'Desktop is not decided yet' / 'Decide ... the desktop path' (docs/OVERVIEW.md:46, 188).",
+     "evidence": "grep -n -i desktop README.md docs/OVERVIEW.md; the fork exists at vernam-desktop with 19 commits on branch vernam."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-node/src/transfer.rs",
+     "what": "TransferOptions fields connect_timeout_ms, io_timeout_ms and max_pad_len have no caller on Desktop (only acceptTimeoutMs is set). Low value: keep only if a caller is planned.",
+     "evidence": "grep -rnE \"connectTimeoutMs|ioTimeoutMs|maxPadLen\" vernam-desktop/ts/vernam: 0 matches; transfer.node.ts:44 sets only acceptTimeoutMs."
+    },
+    {
+     "repo": "vernam-desktop",
+     "path": "ts/vernam/test/engine_test.node.ts",
+     "what": "Test 'a linked device sends only from its own SPLIT entries' (line 218) checks only the pure computeSendStatus with hand-made inputs; no test uses a device > 0 pad, because the Node binding has no send side of the device copy. It reads as SPLIT coverage but covers none of the core path. Replace it with a real device-copy test once the binding can send, or rename it.",
+     "evidence": "grep -n device ts/vernam/test/engine_test.node.ts: lines 218-236 build { retired:false, device:1 } literals; grep 'send_device|write_device_courier' crates/vernam-node/src: 0 matches."
+    }
+   ]
+  },
+  "phones": {
+   "findings": [
+    {
+     "id": "P1",
+     "severity": "high",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/org/thoughtcrime/securesms/database/AttachmentTable.kt",
+     "line": 3814,
+     "summary": "Opened and sent pad files are normal rows in Signal's attachment table, and the remote archive upload path has no VERNAM filter. Only the local v1 backup, the plaintext export and the chat-item exporter skip them (VernamExport.isPadFile at BackupRepository.kt:724/769, ChatItemArchiveExporter.kt:582).",
+     "scenario": "VernamFiles.onDownloaded/onSent (VernamFiles.kt:241, 426) insert the decrypted original into SignalDatabase.attachments and delete the carrier. With Signal remote backups with media on (SignalStore.backup.backsUpMedia), getAttachmentsThatNeedArchiveUpload -> buildAttachmentsThatNeedUploadQuery selects that row, and ArchiveAttachmentBackfillJob/UploadAttachmentToArchiveJob upload the pad file plaintext to Signal's archive CDN under Signal-level keys. grep VERNAM in AttachmentTable.kt and jobs/*Archive*.kt returns nothing. I did not run this on a device, and I did not verify that the fork's build lets a user turn remote media backup on.",
+     "fix": "Exclude attachments whose message is a pad message in buildAttachmentsThatCanArchiveQuery (or mark them ArchiveTransferState.PERMANENT_FAILURE/ineligible at insert in VernamFiles), and add a guard in UploadAttachmentToArchiveJob/CopyAttachmentToArchiveJob that refuses VernamExport.isPadFile. Longer term keep opened files outside Signal's store, as iOS does (Vernam/files/)."
+    },
+    {
+     "id": "P2",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/chat/VernamOutgoing.kt",
+     "line": 86,
+     "summary": "An edit in a pad chat stores the edited plaintext in Signal's message table before the pad layer refuses it. iOS refuses the edit before anything is stored (EditManagerImpl.validateCanSendEdit hook).",
+     "scenario": "User edits a sent pad text. prepare() returns the message unchanged because isTextKind is false for isMessageEdit (line 74, 86). MessageSender.send (hook near line 228) then inserts the edit revision with the typed plaintext as body, so it reaches Signal's row, the FTS index and the thread snippet. seal() fails later with \"edit\" (line 208/230). The plaintext stays in Signal's database and in the v1 local backup. This breaks STATUS gap 2 (\"Signal's table never holds pad text\").",
+     "fix": "Refuse the edit before the insert: in prepare() return a refusal (or throw) for isMessageEdit when the peer has a bound pad, and hide/disable the Edit action for pad messages in the conversation UI, as iOS does."
+    },
+    {
+     "id": "P3",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/chat/VernamOutgoing.kt",
+     "line": 89,
+     "summary": "A retired pad silently downgrades text to Signal-only on Android; iOS fails closed with \"pad retired\" (VernamPads.sendReason). The two platforms must match, and the Android behaviour is fail-open.",
+     "scenario": "The peer taps Retire. The RETIRE control arrives and makes no chat row (VernamInbox control -> null). The Android user types the next message in the same chat: prepare() returns the plain message for PadState.Retired (line 89), and seal() sends it with only a SIGNAL_ONLY label (lines 222-224). The user gets no prompt and the text leaves without the pad. On iOS the same send gets label failed \"pad retired\" and is not sent.",
+     "fix": "Treat PadState.Retired like an unavailable pad: fail the send with \"pad retired\" until the user removes the pad from the chat on the pad screen (explicit unbind + shred). Show a chat notice when a RETIRE is applied."
+    },
+    {
+     "id": "P4",
+     "severity": "medium",
+     "category": "robustness",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamControls.swift",
+     "line": 42,
+     "summary": "Control envelopes are removed from the core's durable queue before they are durable in the app's send queue. A kill in between loses SPLIT/REVOKE/EPOCH/GIFT for good. Both forks have the window.",
+     "scenario": "Core take_pending_controls (vernam-otp/src/pad.rs:554-575) encrypts each queued control, removes it from st.pending and persists. iOS then queues the envelopes in a separate DB write (VernamControls.swift:45, VernamLinkedDevices.swift:165-183, VernamPadService.swift:179-187, VernamInbox.sendLaunchAcks via VernamLaunch.swift:69). Android writes them with tmp.writeBytes + rename and no fsync (VernamControlSender.kt:75-76). Kill or power loss after the core persist and before the commit: the SPLIT of a new linked device (or a REVOKE, or the EPOCH after a rollback) never reaches the peer and is not offered again. I did not verify how the peer then treats envelopes from the unannounced device lane; the expected result is refusal of that device's messages, and for a lost REVOKE the peer keeps accepting a revoked device.",
+     "fix": "Make the hand-over two-phase: add a core call that returns due envelopes without dequeuing (or keeps them in an 'issued, unacknowledged' list returned again on the next call) and a confirm call after the app's durable enqueue. Short term on Android fsync the outbox file and directory before returning; on iOS re-emit issued controls until acknowledged."
+    },
+    {
+     "id": "P5",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/Signal/Vernam/Pad/VernamTransferViewController.swift",
+     "line": 440,
+     "summary": "The 'copy sent, codes not yet compared' state of a linked-device copy lives only in memory on both phones. A process death on the verify screen leaves the share live and exported with no compare, which acts as \"They match\".",
+     "scenario": "Primary runs sendDeviceQR; the whole pad and the device state leave the phone. The verify code is on screen. iOS kills the app (memory, user swipe) or Android kills the process: tearDown()/revokeCopy never runs on iOS (copySettled and operation.copyDevice are view-controller fields), and Android's deviceInFlight (PadViewModel.kt:129, 534, 583) is gone. On relaunch the device row shows exported and not revoked. If the receiver was not the user's computer (the case the mismatch path retires the pad for), the pad stays in use and the receiver reads every later message. The same loss happens after addDevice and before the export on Android: an assigned share stays unrevoked.",
+     "fix": "Before the copy starts, write a durable 'awaiting compare' record (pad directory + device number) outside the view layer. Clear it only on \"They match\". At launch/unlock, for every record still present: revoke the device and require the user to confirm or retire (default retire, as the mismatch path does)."
+    },
+    {
+     "id": "P6",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/chat/VernamAttachmentChoice.kt",
+     "line": 41,
+     "summary": "Media picked in the media-send screen is pre-uploaded to Signal's CDN (Signal encryption only) before the user chooses \"Pad-protected\". The class doc admits it; the pre-upload row is left behind.",
+     "scenario": "User in a pad chat picks a photo in the media editor. Signal's pre-upload job uploads it while the user types. The user then chooses Pad-protected for it. The pad carrier is sent, but the same photo already sits on the CDN as an ordinary Signal attachment, and the orphaned pre-upload attachment row stays in the attachment table (also eligible for P1). The pad choice gave no information-theoretic protection for that file.",
+     "fix": "Disable pre-upload when the recipient has a bound pad (the pre-upload start in MediaSelectionRepository / MessageSender.preUploadPushAttachment: return null for a pad peer), and cancel + delete any pre-upload row when a file is chosen as pad."
+    },
+    {
+     "id": "P7",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/pad/PadViewModel.kt",
+     "line": 450,
+     "summary": "Courier files (*.vpadx: the whole pad, and for a device copy also the device state, under computational encryption only) are written to externalCacheDir/vernam-courier and are removed only when the next courier file is written.",
+     "scenario": "User sends a pad by courier file, shares it, both sides confirm. The .vpadx stays in external app storage indefinitely (lines 450, 487). External app storage is outside the Keystore/no_backup protections the pad itself has, is reachable over USB/adb and by a file manager with broad storage access on older Android, and survives until the next courier write. Anyone who later gets the file and the receiver's QR secret (shown on a screen) recovers the pad. iOS writes to NSTemporaryDirectory and deletes it in tearDown.",
+     "fix": "Write the courier file under the app's internal no_backup directory and share it through a FileProvider grant; delete it when the share sheet returns, on confirm/discard, and in a launch sweep."
+    },
+    {
+     "id": "P8",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/org/thoughtcrime/securesms/backup/FullBackupExporter.java",
+     "line": 93,
+     "summary": "Composer drafts of a pad chat are stored as plaintext in Signal's drafts table, which no VERNAM hook covers. On Android the table is exported in the v1 local backup; on iOS the draft is in the database that device transfer copies.",
+     "scenario": "User types a pad message and leaves the chat (or the app is killed) before Send. Signal saves the text as a draft. Android: TABLE_CONTENT_BLOCKLIST (lines 93-109) does not list the drafts table, and grep 'Draft' under app/src/main/java/im/vernam returns nothing, so the next local backup contains the unsent pad text; the chat list also shows it as the snippet. iOS: grep -i draft over the hook diff shows only link-preview and quoted-reply drafts, so TSThread's message draft stays in the database and moves to a new phone by device transfer. This contradicts STATUS gap 2 for text that the user meant for the pad.",
+     "fix": "For a thread with a bound pad, store the draft in the Vernam text store (sealed) or do not persist it; at minimum exclude drafts of pad threads from FullBackupExporter and clear them on iOS before device transfer."
+    },
+    {
+     "id": "P9",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam-android",
+     "file": "vernam-android/vernam/src/main/java/im/vernam/vault/KeystoreKeyVault.kt",
+     "line": 135,
+     "summary": "KeystoreKeyVault.load destroys state on a miss: it deletes the wrapped blob when keyStore.getKey returns null and deletes the Keystore alias when the blob is missing.",
+     "scenario": "A transient Keystore failure (getKey returns null after an OTA, a keystore daemon restart, or a direct-boot read) at lines 135-138 deletes the wrap-key blob. The pad state can never be opened again: the pad and every unread message are lost, with no user action. The text key takes the same path, so a new key is made and all stored texts become unreadable. From my earlier read of this file; I did not reproduce a null getKey.",
+     "fix": "Never delete in load(). Return an error (VaultError) for an inconsistent pair and leave both halves; delete only in destroy(). Distinguish 'alias absent' (containsAlias false) from 'key temporarily unusable'."
+    },
+    {
+     "id": "P10",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/Signal/Vernam/Pad/VernamPadViewController.swift",
+     "line": 70,
+     "summary": "Unconfirmed pads are shredded only when a pad screen opens, on both platforms (Android PadViewModel.kt:183). After a crash or an abandoned verify, a complete pad with live wrap keys stays on disk until the user happens to visit the pad screen.",
+     "scenario": "A transfer completes, the verify codes differ or the app is killed on the verify screen. The pad directory and its .unconfirmed marker remain. The user never opens the pad screen again (they gave up). The full pad material, which the other side may believe was destroyed, stays on the phone for months. On Android Pending.confirm() also calls markConfirmed before VernamChats.bind, so a crash between leaves a confirmed, unbound pad that no sweep ever shreds.",
+     "fix": "Run shredUnconfirmed from the launch/unlock path (iOS VernamLaunch.prepareAndMarkDue after prepare(); Android the unlock flushAll). On Android bind first, then remove the marker (the iOS order), and sweep pad directories that have no marker and no binding."
+    },
+    {
+     "id": "P11",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamPadRegistry.swift",
+     "line": 76,
+     "summary": "Linking a new pad to a chat drops the old link without shredding the old pad. The old directory then has no marker and no link, so nothing ever shreds it. Android VernamChats.bind (VernamChats.kt:61) overwrites the same way.",
+     "scenario": "iOS: the chat's pad cannot be read once (status throws, statusError set). updateTableContents (VernamPadViewController.swift:92) tests only status == nil, so the make/send/receive sections appear. The user receives a new pad and confirms; link() removes the old entry (line 76). The old pad files and wrap keys stay on disk for good, and messages still in flight under the old pad fail with \"no pad on this device\". I did not check whether the Android UI blocks a second transfer for a bound chat.",
+     "fix": "In link()/bind(), when an entry for the peer exists with another directory, shred that pad (open + shred, remove directory, forget counter) or refuse the new link until the user retires the old pad. Hide the transfer sections when a link exists, even if the pad is unreadable."
+    },
+    {
+     "id": "P12",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/chat/VernamAttachmentChoice.kt",
+     "summary": "The explicit Pad / Signal-only choice hooks only ConversationFragment.sendMessage. Media from the share sheet, forward and multi-share, polls and reactions go Signal-only with no dialog. iOS fails those paths closed (VernamOutgoing.checkSendable: \"pad chat: text must be sent from the chat screen\", and no label for unchosen attachments).",
+     "scenario": "User shares a photo from the gallery app into a pad chat. The send goes through the share/multi-share path, seal() labels it SIGNAL_ONLY (VernamOutgoing.kt:234-239) and it leaves without the pad and without the per-file question that the same photo gets inside the chat. The share interstitial also fetches a link preview for a shared URL. A shared contact fails with the misleading reason \"not sealable (unreadable long text)\" (line 238). From my earlier read of the send paths; I did not run them.",
+     "fix": "Route every send path to a pad peer through one gate: either show the choice dialog there too, or fail closed like iOS. Block link preview fetch in the share interstitial for pad peers and give contact shares their own reason."
+    },
+    {
+     "id": "P13",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam-android",
+     "file": "vernam-android/app/src/main/java/im/vernam/pad/VernamUnlinkPromptActivity.kt",
+     "line": 85,
+     "summary": "Android revokes a linked device without first opening envelopes already delivered to the phone. iOS opens them first (VernamInbox.afterOpeningDelivered in VernamLinkedDevices.revoke).",
+     "scenario": "The computer sent three pad messages; their sent transcripts are on the Android phone but not opened yet (phone was locked). The user unlinks the computer and taps Revoke (line 85, also PadViewModel.kt:560). The REVOKE cursor is what the phone has opened, so the three transcripts fall past it and are refused as sent from an unlinked device. The same sequence on iOS keeps them.",
+     "fix": "Before revokeDevice on Android, run the pending-inbox open for that peer on the same serial executor, then revoke, as iOS does."
+    },
+    {
+     "id": "P14",
+     "severity": "low",
+     "category": "correctness",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/SignalServiceKit/Vernam/Setup/VernamPadService.swift",
+     "line": 179,
+     "summary": "retire() while the account is not registered retires the pad in the core, drops the RETIRE envelope, and a second tap shreds the pad without telling the peer.",
+     "scenario": "Phone is deregistered (or mid re-registration). User taps Retire: pad.retire() sets retired and returns the envelope; VernamControlMessage.send returns false (not registered), so the function throws at line 188 and the envelope is gone. User taps Retire again: info.retired is true, envelopes is empty, the guard `queued || envelopes.isEmpty` passes and shredLinked runs. The peer never gets RETIRE, keeps sealing to a pad nobody holds, and each of its messages fails here with \"no pad on this device\".",
+     "fix": "Check registration before calling pad.retire(), and keep the RETIRE envelope durable (store it with the link) until it is queued; only then shred."
+    },
+    {
+     "id": "P15",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamOutgoing.swift",
+     "line": 354,
+     "summary": "A quote inside a pad message carries the stub string as quote text on iOS and an empty quote text on Android (stripPadQuote / wrap). The wire forms differ where the two clients must match.",
+     "scenario": "An iOS user replies to a pad message: Quote.text = \"🔒 Vernam message\". An Android user does the same: Quote.text is empty and quote attachments are removed. No plaintext leaks in either, but the receiving client and an official linked Desktop render the two differently, and docs/carrier-decision.md can describe only one of them. iOS stubQuote also leaves quote.attachments untouched, where Android removes them.",
+     "fix": "Pick one wire form in docs/carrier-decision.md (empty text, no quote attachments is the smaller one) and make stubQuote match stripPadQuote, with a shared test vector."
+    },
+    {
+     "id": "P16",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam-ios",
+     "file": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamMessageStore.swift",
+     "line": 93,
+     "summary": "The VernamMessageIds collection keeps author ACI + timestamp of every pad message for ever, by design, in Signal's keyvalue table. It survives message deletion, disappearing timers and pad shredding, and device transfer copies it.",
+     "scenario": "User deletes a whole pad chat, or disappearing messages remove it, then retires and shreds the pad. The database still lists who sent a pad message and at which millisecond, for every message ever exchanged. A device transfer or a seized unlocked database shows that record though the user removed the chat.",
+     "fix": "Remove the entry when the message is deleted (InteractionDeleteManager hook already runs VernamTextStore.didRemove) unless a live quote still needs it, or store a keyed hash (HMAC under a ThisDeviceOnly Keychain key) of author|timestamp in place of the clear pair."
+    }
+   ],
+   "prune": [
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/app/src/main/java/im/vernam/chat/VernamMessageDatabase.kt",
+     "what": "Column INTENT_HASH (line 130, in CREATE at 167 and ALTER at 182). Its own comment says \"unused since v4\". Nothing shipped, so the column and its upgrade step can go with a schema reset.",
+     "evidence": "grep -rn INTENT_HASH app/src vernam/src: 3 hits, all in VernamMessageDatabase.kt (declaration, CREATE TABLE, ALTER TABLE). No read or write."
+    },
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/app/src/main/java/im/vernam/chat/VernamTexts.kt",
+     "what": "moveOldTexts() (line 202), MIGRATED_FLAG \"texts-moved-v1\" (line 41) and VernamMessageDatabase.unsealedTexts() (line 322): a one-time migration of pad text out of Signal's rows for an app that never shipped (STATUS: nothing ran on a device).",
+     "evidence": "grep moveOldTexts: called once at VernamTexts.kt:180. grep unsealedTexts: one caller, VernamTexts.kt:206. grep MIGRATED_FLAG: lines 41 and 203 only."
+    },
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/app/src/main/java/im/vernam/chat/VernamInbox.kt",
+     "what": "The openPending branch at line 342 that deletes \"a stub row from before control envelopes were recognised while locked\": compatibility with a pre-release build state.",
+     "evidence": "grep 'before control envelopes' gives only VernamInbox.kt:342; controls now never create a row (Control -> null), so the branch cannot be reached by rows made by current code."
+    },
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/vernam/src/main/java/im/vernam/chat/VernamChats.kt",
+     "what": "Stale doc at line 18: \"The pad screen (a later stage) calls [bind]\". The pad screen exists (PadViewModel/PadActivity).",
+     "evidence": "grep 'a later stage' gives VernamChats.kt:18; PadViewModel.kt calls VernamChats.bind today."
+    },
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/vernam/src/main/java/im/vernam/ffi/vernam_ffi.kt",
+     "what": "Receiver-side device-copy bindings receiveDeviceQr / receiveDeviceCode / readDeviceCourier are generated into the phone module and never called (phones are only the sending primary). Generated code: prune only if the FFI gains a phone feature set; otherwise leave and note it.",
+     "evidence": "grep -rnE 'receiveDeviceQr|receiveDeviceCode|readDeviceCourier' app/src vernam/src: hits only in vernam_ffi.kt (lines 4680, 4688, 4877, 4897, 10282). The same three have no caller under vernam-ios Signal/ or SignalServiceKit/Vernam (VernamTransferSession uses only sendDevice*/writeDeviceCourier)."
+    },
+    {
+     "repo": "vernam-ios",
+     "path": "vernam-ios/SignalServiceKit/Vernam/Setup/VernamPadDirs.swift",
+     "what": "public static func isUnconfirmed(directoryName:) (line 105): no caller.",
+     "evidence": "grep -rnE 'isUnconfirmed\\(' Signal SignalServiceKit SignalUI SignalNSE SignalShareExtension: 1 hit, the definition."
+    },
+    {
+     "repo": "vernam-ios",
+     "path": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamMessageStore.swift",
+     "what": "Compatibility notes and optional fields for stored data of builds that never shipped: VernamInboxItem.isFile \"nil in items stored before files existed\" (line 70), fromOwnDevice \"Nil in items stored before linked devices existed\" (line 74); VernamControlMessage.swift:51 \"Absent in jobs queued before linked devices existed\"; VernamFiles.swift:375 \"older labels still carry it\" with the `?? file.fileName` fallback; VernamTextStore.swift:191 \"deleted for everyone before didRemoveContent existed\". Make the fields non-optional and drop the fallbacks.",
+     "evidence": "grep -rn 'before files existed|before linked devices existed|older labels still|before `didRemoveContent` existed' SignalServiceKit/Vernam returns exactly these five lines; STATUS.md says nothing ran on a device, so no such stored data exists."
+    },
+    {
+     "repo": "vernam-ios",
+     "path": "vernam-ios/SignalServiceKit/Vernam/Carrier/VernamInbox.swift",
+     "what": "Garbled enum Carrier (lines 23-37): the computed property isFile and its doc comment sit between `case none` and `case text`, so the doc comment \"A text envelope: store a stub message.\" is attached to nothing and the isFile doc is mis-indented. Move isFile below the cases next to isVernam.",
+     "evidence": "Read of lines 23-40: `case none`, then the isFile doc + `public var isFile`, then `/// A text envelope: store a stub message.` followed by `case text(Data)`."
+    },
+    {
+     "repo": "vernam-ios",
+     "path": "vernam-ios/SignalServiceKit/Vernam/VernamLaunch.swift",
+     "what": "Stale doc: \"The carrier calls this when the chat connection is up\" (line 52-53) and \"`launchAcks(for:)` builds those envelopes; the carrier (SPEC-v0 3) sends them\" describe a design stage; the only caller is VernamInbox.sendLaunchAcks on the inbox queue, with no connection check. Also VernamControls.swift:39 calls pad.lowStatus() only to log.",
+     "evidence": "grep -rnE 'padsDueForLaunchAck|markAcked': definition in VernamLaunch.swift and one caller, VernamInbox.swift:507/521. grep 'lowStatus\\(': one hit, VernamControls.swift:39, result used only in Logger.info."
+    },
+    {
+     "repo": "vernam-ios",
+     "path": "vernam-ios/SignalServiceKit/Vernam/Setup/VernamPadService.swift",
+     "what": "Thin pass-through VernamPadService.peerAci(of:) (line 88) duplicates VernamOutgoing.peerAci(of:); and VernamStorage.padDirectory(padId:) (VernamStorage.swift:62) plus the header doc \"Layout: .../Vernam/pads/<pad id hex>/\" describe a layout the setup flow no longer uses (directories are pad-<random hex>, VernamPadDirs).",
+     "evidence": "VernamPadService.peerAci body is one line returning VernamOutgoing.peerAci(of:). grep 'padDirectory\\(padId': definition and one use, the nil-default in VernamPadRegistry.link (line 72); the only caller of link, VernamTransferSession.confirm (line 291), always passes padDirectory."
+    },
+    {
+     "repo": "vernam-android",
+     "path": "vernam-android/app/src/main/java/im/vernam/chat/VernamAttachmentChoice.kt",
+     "what": "Doc lines 41-42 record a known leak (pre-uploaded media already on the CDN) as accepted behaviour. After P6 is fixed the note must go; until then it belongs in STATUS.md as a gap, not only in a class comment.",
+     "evidence": "Read of the class doc during the audit; STATUS.md gap list does not name pre-upload."
+    }
+   ]
+  },
+  "core": {
+   "findings": [
+    {
+     "id": "A2",
+     "severity": "high",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 1184,
+     "summary": "A primary rolled back to a state from before add_device (SPLIT) reuses the pad range and MAC slots it gave to the linked device. epoch_skip only moves the unsplit region cursor by lost*n_max plus one step (at most region/8); the lane still ends at the region's ks_end, which contains the device's [a,b) and counters (c0,c1].",
+     "scenario": "Phone links a Desktop: add_device carves [a,b)/(c0,c1] from T_me and the Desktop sends from it. The phone's pad dir is restored from an older copy (state before the SPLIT; vault counter is higher). open() detects the rollback and calls epoch_skip, but the rolled-back state has no entries, so my_lanes() yields the whole region. The phone keeps sending upward and reaches offsets in [a,b) and counters in (c0,c1] that the Desktop already used: same keystream and same Poly1305 one-time key on the wire twice. The phone never learns: Desktop transcripts are refused (NotPeerRegion, region unsplit + from_own), and a peer ACK hint only lifts the cursor above the highest offset seen, still inside [a,b). Receivers ignore the unsplit EPOCH for a split region (apply_control Epoch returns Ok(false) when is_split). STATUS gap 7 covers weak detection only, not this reuse after a detected rollback.",
+     "fix": "After a detected rollback on a primary, do not send from any T/B/C range that a lost SPLIT could have covered: either mark the rest of each owned region dead and RETIRE, or keep a rollback-resistant split generation (for example a hash or count of the device table folded into the vault counter value) and refuse to send when it does not match the state."
+    },
+    {
+     "id": "A1",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 1248,
+     "summary": "Rollback handling abandons only RES slabs the rolled-back state says I own. A slab gifted after the snapshot looks unowned again, so gift_slab allows it and resets its lane to cursor = slab start, counter 0: two-time pad on the slab. Latent today: no fork calls giftSlab (only the UniFFI export and tests).",
+     "scenario": "I (default giver of slab 0) call gift_slab(0, me) and send text from the slab (keystream from slab start, MAC slot 1). The state file is restored to before the gift. open() sees the vault counter is ahead and runs epoch_skip, but slab_owner[0] is None in the old state, so the loop at 1248-1263 skips it. Later gift_slab(0, me) passes (owner None, default giver me), the lane is reset (pad.rs:545) and the next message reuses the same keystream and MAC slot. The peer rejects it (Replay), but both ciphertexts were sent. Variant: the slab was gifted to the peer, who sends from it; the rolled-back giver re-gifts it to itself.",
+     "fix": "On any detected rollback, also mark dead every unowned slab whose default giver is me (and refuse to gift it), and tell the peer with the EPOCH RES message. Or refuse all gifts once rollback_detected was ever set (persist that flag)."
+    },
+    {
+     "id": "A3",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 1325,
+     "summary": "A wrap key is orphaned when advance_counter or destroy(old) fails after the state write. self.wrap_id already names the new key, so the next persist overwrites prev_wrap_id and destroys only the newer key; the old key is never destroyed in this process.",
+     "scenario": "Android keystore is briefly locked: state write N succeeds, vault.destroy(old) returns an error. Persist N+1 records prev = key N and destroys key N; key N-1 stays in the vault. The state file sealed under N-1 (with frontier GGM keys for chunks that were punctured later) is recoverable from flash remnants, so the 'shredded' pad chunks are decryptable. Only an immediate reopen (open() destroys prev) cleans it, and only when no further persist happened.",
+     "fix": "Keep a pending-destroy list of wrap ids in the state (or in memory plus state) and retry all of them on each persist and on open; remove an id only after destroy returns Ok."
+    },
+    {
+     "id": "A4",
+     "severity": "medium",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 586,
+     "summary": "Pad::destroy (FFI shred and PendingPad.discard) deletes the files first and the wrap keys second. If vault.destroy fails, the state file, which is the only record of the key ids, is already gone.",
+     "scenario": "User taps 'shred' while the keystore call fails (locked device, JS vault callback throws on Desktop). The pad and state files are unlinked, the call returns an error, and the wrap keys (current, prev, next) stay in the vault forever with no id on record. File remnants on flash stay decryptable; a retry cannot find the ids.",
+     "fix": "Destroy the wrap keys first (current, prev, next), then delete the files. If a key destroy fails, leave the state file in place so the call can be retried."
+    },
+    {
+     "id": "A5",
+     "severity": "medium",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/store.rs",
+     "summary": "No single-opener guard. FilePadStore takes no lock file and VernamPad.open (crates/vernam-ffi/src/pad.rs:641) keeps no registry, so the same pad dir can be open twice with two independent in-memory cursors.",
+     "scenario": "Two VernamPad objects for one dir (app + extension, two Electron processes, or an app that opens a second handle while one is live, as VernamPadDirs.swift:94 does for shred). Both reserve the same offset and MAC counter and both encrypt: a two-time pad that the core does not detect. The second persist also seals stale state over the first. iOS avoids it today by policy (the NSE only stores envelopes); nothing in the core enforces it.",
+     "fix": "Take an exclusive advisory lock (flock on a lock file in the dir) in FilePadStore::new and fail with a typed error; add a process-wide registry in vernam-ffi keyed on the canonical dir."
+    },
+    {
+     "id": "A6",
+     "severity": "medium",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad/split.rs",
+     "line": 465,
+     "summary": "export_device sets exported = true and persists before any byte is sent (called from send_device_common, crates/vernam-ffi/src/transfer.rs:943-969). A transfer that fails before reading pad bytes still burns the device's whole share.",
+     "scenario": "User mistypes the 10-digit code, or the TCP connect times out, or the courier path is not writable. The transfer fails with zero pad bytes read, but the device is now 'exported', so revoke_device must use reclaim = 0 and the share (default 20 %, up to 90 % of the remaining T/B/C) is dead. send_common for a peer pad already handles this case with Counting.read == 0.",
+     "fix": "Mark exported only when the first pad byte leaves (after READY / after the handshake), or clear the flag when the stream was never read."
+    },
+    {
+     "id": "A7",
+     "severity": "medium",
+     "category": "correctness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 1110,
+     "summary": "recv_epoch[REGION_RES] is one slot for both parties' slabs. A linked device receives slab envelopes from its own primary (from_own) and from the peer; the two parties' RES send epochs are independent.",
+     "scenario": "The peer rolled back once (RES send epoch 1); my primary did not (epoch 0). My Desktop accepts the peer's EPOCH RES and raises recv_epoch[RES] to 1. Every slab envelope from my own primary (epoch 0) is then StaleEpoch on the Desktop forever. rederive_others repairs entries only. Latent while no app gifts slabs.",
+     "fix": "Keep a RES receive epoch per party (or per slab) and select it by the slab owner in locate/accept and in the Epoch RES branch."
+    },
+    {
+     "id": "A8",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 554,
+     "summary": "take_pending_controls removes each control from the in-memory queue, then runs persist()? at the end. If that last persist fails, the built envelopes are dropped and the removal becomes durable on the next successful persist.",
+     "scenario": "A GIFT, SPLIT, REVOKE or EPOCH is queued. take_pending_controls builds the envelope, the final state write fails (disk full, keystore error), the call returns Err and the caller gets no envelopes. The next message send persists the state without the control. A lost SPLIT makes every linked-device message NotPeerRegion at the peer; a lost EPOCH leaves the peer at the old epoch.",
+     "fix": "Return the built envelopes even when the final persist fails (they were already reserved durably by send_control), or put the messages back in the queue on error."
+    },
+    {
+     "id": "A9",
+     "severity": "low",
+     "category": "correctness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad/split.rs",
+     "line": 422,
+     "summary": "rederive takes highest_ctr from the consumed set, which includes MAC-failure-burned slots and tail marks. SPEC 2.8 says burned ranges never count.",
+     "scenario": "An attacker sends 16 forged envelopes that name the top counter of an entry; the slot is burned. Any later SPLIT/REVOKE triggers rederive, which sets highest_ctr = slots; the next receiver_tail marks the whole remaining keystream dead and every later genuine message on that lane fails with Replay.",
+     "fix": "Track burned slots separately from accepted ones and derive highest_ctr from accepted slots only."
+    },
+    {
+     "id": "A10",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 1018,
+     "summary": "auth_failure burns only the 32-byte MAC slot. SPEC 2.7 says 'burn the slot and its range'. The keystream range of the forged envelope is never marked dead.",
+     "scenario": "After 16 failures on one slot the keystream that the genuine message for that slot would use stays unpunctured until a tail mark, so its chunk key survives in the state file longer than the spec promises. The genuine message can no longer be accepted (slot gone), so the range is dead weight that is never shredded.",
+     "fix": "Either mark the claimed range dead as the spec says (with care: the attacker picks the range, so bound it to the lane), or change the spec text to 'slot only' and puncture on the next tail mark."
+    },
+    {
+     "id": "A11",
+     "severity": "low",
+     "category": "correctness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad/split.rs",
+     "line": 303,
+     "summary": "A REVOKE that arrives before its SPLIT is consumed and dropped (no entry -> NotAuthorized -> Dropped). The later SPLIT then carves a live entry that is never revoked on that receiver.",
+     "scenario": "Signal delivers the two control envelopes out of order (different control slots, no ordering). The peer keeps accepting the revoked device, and a later re-SPLIT of the reclaimed range fails NotAuthorized because the old entry still overlaps. The SPEC known limits mention reordering only for SUBEPOCH.",
+     "fix": "Remember an unmatched REVOKE (region, a, final values) and apply it when the SPLIT arrives, or do not consume the control slot until the SPLIT is known."
+    },
+    {
+     "id": "A13",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam",
+     "file": "crates/vernam-ffi/src/pad.rs",
+     "line": 1040,
+     "summary": "SPEC 5.8 says a transferred pad is not usable until the user confirms the verify code. Nothing durable marks a PendingPad as unconfirmed; the files are a normal pad dir.",
+     "scenario": "The app crashes or is killed between the end of the transfer and confirm(). On the next launch VernamPad.open(dir) opens the pad with no compare step. A man-in-the-middle pad (the case the verify code exists for) becomes usable unless every app keeps and checks its own 'confirmed' record. The doc comment hands this to the apps.",
+     "fix": "Write an 'unconfirmed' flag into the sealed state at install; VernamPad.open refuses it (typed error) and confirm() clears it."
+    },
+    {
+     "id": "A14",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad/split.rs",
+     "line": 157,
+     "summary": "REVOKE stops honest receivers only. A linked device holds the whole pad file, so a lost or stolen device keeps every unused keystream byte and MAC slot of both directions.",
+     "scenario": "A Desktop is stolen and the user taps 'revoke'. The thief can still decrypt every future message in the conversation and forge messages in every lane the peer has not yet seen used. Only RETIRE plus a new pad restores secrecy. I did not find this stated in the device-revoke doc comments.",
+     "fix": "State it in SPEC 2.10 and in the FFI docs, and make the apps offer RETIRE (not only REVOKE) when the device is reported lost."
+    },
+    {
+     "id": "A15",
+     "severity": "low",
+     "category": "security",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/state.rs",
+     "summary": "State serialization grows a Zeroizing<Vec<u8>> from capacity 4096. Each reallocation frees the old buffer without zeroizing it, and the buffer holds hdr_key and the GGM frontier keys.",
+     "scenario": "A pad with many frontier nodes or entries serializes to more than 4 KiB; copies of the keys stay in freed heap memory and can reach swap or a core dump.",
+     "fix": "Compute the exact serialized size first and allocate once."
+    },
+    {
+     "id": "A16",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "crates/vernam-otp/src/pad.rs",
+     "line": 578,
+     "summary": "retire() needs a free control slot. With the control pool and slabs exhausted it returns PadExhausted and the pad cannot be marked retired locally.",
+     "scenario": "A long-lived pad runs out of C slots. The user retires the pad; the call fails, st.retired stays false and the pad keeps accepting sends from T/B until shred.",
+     "fix": "Set retired and persist even when no RETIRE envelope can be built; return a typed 'retired, no envelope' result."
+    },
+    {
+     "id": "B1",
+     "severity": "low",
+     "category": "consistency",
+     "repo": "vernam",
+     "file": "crates/vernam-ffi/src/entropy.rs",
+     "line": 476,
+     "summary": "take_pad_source(len, mix_with_csprng = true) labels the pad TrngXorCsprng (grade 1) even when the session's health tests failed and report().grade is not Trng.",
+     "scenario": "The camera is covered or a health test fails mid-session; the collector still holds bytes from blocks that passed. With mix = true the pad header and the UI say grade 1 (TRNG XOR CSPRNG) for a session the generator itself no longer vouches for. The bytes are still at least CSPRNG strength, so secrecy does not drop below grade 2.",
+     "fix": "Decide the policy explicitly: either require a clean session for grade 1 too, or expose the failure count in the PadSource so the app can show it."
+    },
+    {
+     "id": "B2",
+     "severity": "low",
+     "category": "robustness",
+     "repo": "vernam",
+     "file": "services/apns-gateway/src/lib.rs",
+     "line": 219,
+     "summary": "POST /v1/register is open to anyone, and the only shared limit is one global bucket (600/min). Distinct random apns_tokens bypass the per-token bucket.",
+     "scenario": "A client sends 10 register requests per second with random 64-hex tokens. Real users get 429 for as long as it runs, and the database grows by about 864,000 rows per day because retention_days defaults to 0 and nothing ever pushes to those rows. STATUS lists App Attest as open; the lock-out of all registration by the shared bucket is the part that is not stated.",
+     "fix": "Until App Attest exists: set a non-zero default retention for rows that never got a push, and limit per source prefix at the reverse proxy (the service logs no IPs by design)."
+    }
+   ],
+   "prune": [
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-ffi/src/pad.rs (decrypt, decrypt_kept, decrypt_file, decrypt_file_kept) and crates/vernam-ffi/src/file.rs:164 decrypt_file",
+     "what": "The non-origin decrypt variants. Every fork uses the *_from_kept forms. file.rs decrypt_file also deletes output_path on any error, including a Replay returned before anything is written, so removing it removes that hazard.",
+     "evidence": "grep in vernam-android, vernam-ios, vernam-desktop (generated bindings excluded): decryptKept 0, decryptFileKept 0, decryptFrom( 0; decryptFromKept 2 files, decryptFileFromKept 2 files. The only '.decryptFile(' on a pad is vernam-desktop/ts/vernam/engine.node.ts:395, which is the node method that calls decrypt_file_from_kept (crates/vernam-node/src/pad.rs:564). I did not check tests/ffi.rs callers."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-ffi/src/pad.rs (encrypt_ack, encrypt_low, encrypt_slab_ack, gift_slab at 878)",
+     "what": "FFI exports with no app caller. gift_slab having no caller also means no app ever uses the RES region; decide whether to wire it or cut the slab machinery from v0.",
+     "evidence": "grep 'encryptAck\\(|encryptLow|encryptSlabAck' and 'giftSlab' over the three forks: only hits are the generated vernam-ios/VernamKit/Sources/VernamFfi/VernamFfi.swift. Apps use encryptAcks (2 files) and takeDueControls (4 files). gift_slab in Rust: only pad.rs:525, ffi pad.rs:878 and tests.rs. vernam-node exposes encrypt_ack (pad.rs:571) but no gift_slab."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-ffi/src/entropy.rs:450 pull_bytes",
+     "what": "Moves raw pad bytes into a Kotlin/Swift array that cannot be wiped; its own doc says to prefer take_pad_source.",
+     "evidence": "grep pullBytes over the forks: only the generated VernamFfi.swift (lines 916, 1038)."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-ffi/src/lib.rs pad_tag_for; crates/vernam-node/src/lib.rs:110 pad_tag_for and :104 envelope_pad_tag, :134 generate_pairing_code",
+     "what": "Exports with no caller on that platform.",
+     "evidence": "grep 'padTagFor' over the forks: only generated VernamFfi.swift:7797. envelopePadTag and generatePairingCode are used on Android (VernamOutgoing.kt:245, PadTransfers.kt:136) and iOS (VernamTransferSession.swift:124) but have no hit under vernam-desktop."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-ffi/src/transfer.rs receive_qr / receive_code / read_courier (non-observed)",
+     "what": "Duplicates of the *_observed forms; each is used by one platform only. Fold into one form with an optional observer.",
+     "evidence": "grep: '.receiveCode(' and '.receiveQr(' only at vernam-android/app/src/main/java/im/vernam/pad/PadViewModel.kt:324 (a wrapper call); '.readCourier(' only at vernam-ios/Signal/Vernam/Pad/VernamTransferViewController.swift:528 (a wrapper call); receiveCodeObserved/receiveQrObserved 2 files each, readCourierObserved 1. I did not open the wrappers to see which FFI form they call."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-otp/src/state.rs:19-20, 262, 300 (FORMAT_V2, FORMAT_V3 read paths)",
+     "what": "Readers for old state formats. STATUS says nothing ran on a device, so no V2/V3 state file exists outside tests.",
+     "evidence": "grep 'FORMAT_V[23]': only state.rs lines 19, 20, 262, 300. No writer emits them."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-entropy/src/toeplitz.rs:112 extract_word_parallel, :136 extract_naive",
+     "what": "Reference extractors kept as pub fns; used only by the module's own tests. Move under #[cfg(test)].",
+     "evidence": "grep: extract_word_parallel at toeplitz.rs:17 (doc), 112 (def), 189 and 212 (tests); extract_naive at 18 (doc), 136 (def), 186 (test). No other crate uses them."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-transfer/src/pipe.rs and lib.rs:42 (pub use pipe::{pipe, PipeReader, PipeWriter}); non-streaming courier::read",
+     "what": "The in-memory pipe and the non-streaming read exist for callers that the FFI no longer has (it streams).",
+     "evidence": "grep 'pipe::' in crates and services: only vernam-transfer/src/lib.rs:42. courier::read: only tests/transfer.rs (302, 336, 401, 417) and doc links. I did not grep for bare PipeReader/PipeWriter use in tests."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-otp/src/envelope.rs:53 Bucket::pad_len",
+     "what": "Unused method.",
+     "evidence": "grep 'fn pad_len|\\.pad_len()': the only call sites are on DeviceCopy (pad/device.rs:22, 31; tests.rs:492), not on Bucket."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-otp/src/pad.rs:457 encrypt_attachment and pad/stream.rs:89 decrypt_attachment_stream / _then (in-memory and no-keeper wrappers)",
+     "what": "Wrappers used only by the otp unit tests; the FFI file path uses the streaming kept forms. Check the FFI encrypt_attachment export before removal.",
+     "evidence": "grep in crates/*.rs: Pad::encrypt_attachment callers are tests.rs only (88, 89, 244, 390, 446, 473, 546, 547); decrypt_attachment_stream callers are tests.rs only (394-479). App-side '.encryptAttachment(' hits are all Signal's own Cryptography/attachmentEncrypter, not the pad."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-transfer/src/lib.rs:62 write_atomically + :94 sync_parent vs crates/vernam-ffi/src/file.rs:104 via_part + :254 sync_parent",
+     "what": "Two copies of the temp-file, fsync, rename, sync-parent helper. Keep one (vernam-transfer's is pub) and call it from file.rs.",
+     "evidence": "grep 'fn sync_parent|fn via_part|fn write_atomically' returns exactly these four definitions."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-otp/src/vault.rs:63 VaultSnapshot, :74 MemoryKeyVault::without_counter, snapshot/restore; lib.rs:43 re-export",
+     "what": "Test helpers exported from the public API of the core crate. Gate behind #[cfg(test)] or a 'testing' feature.",
+     "evidence": "grep: without_counter used at vault.rs:68 and tests.rs:219 only; VaultSnapshot at vault.rs and the lib.rs:43 re-export only."
+    },
+    {
+     "repo": "vernam",
+     "path": "crates/vernam-node/src/pad.rs:17-50 (grade_name, grade_from, region_from, region_name) and crates/vernam-ffi/src/entropy.rs:424-428",
+     "what": "Hand-written enum-to-string and enum-to-enum conversions repeated per layer (otp grade -> ffi grade -> node string; ent::Grade -> ffi grade). One From impl per pair in vernam-ffi would remove the copies.",
+     "evidence": "Read of the files: entropy.rs:424-428 maps ent::Grade by hand, pad.rs (ffi) converts otp::EntropyGrade, vernam-node/src/pad.rs:17-32 maps it again by Debug name and string match."
+    }
+   ]
+  }
+ }
+}

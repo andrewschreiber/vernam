@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+# Every run step works in the vernam checkout (the siblings sit beside it).
+defaults:
+  run:
+    working-directory: vernam
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vernam
+      # vernam-otp and camera-entropy are their own repositories, path dependencies of vernam-ffi
+      # at ../vernam-otp and ../camera-entropy beside this checkout.
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/vernam-otp
+          ref: v0.1.0
+          path: vernam-otp
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/camera-entropy
+          ref: v0.1.0
+          path: camera-entropy
+      # rust-toolchain.toml selects stable with rustfmt and clippy; rustup installs it on first use.
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vernam
+      # vernam-otp and camera-entropy are their own repositories, path dependencies of vernam-ffi
+      # at ../vernam-otp and ../camera-entropy beside this checkout.
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/vernam-otp
+          ref: v0.1.0
+          path: vernam-otp
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/camera-entropy
+          ref: v0.1.0
+          path: camera-entropy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vernam
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vernam
+      # vernam-otp and camera-entropy are their own repositories, path dependencies of vernam-ffi
+      # at ../vernam-otp and ../camera-entropy beside this checkout.
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/vernam-otp
+          ref: v0.1.0
+          path: vernam-otp
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/camera-entropy
+          ref: v0.1.0
+          path: camera-entropy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vernam
+      - run: cargo test --workspace --locked
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vernam
+      # vernam-otp and camera-entropy are their own repositories, path dependencies of vernam-ffi
+      # at ../vernam-otp and ../camera-entropy beside this checkout.
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/vernam-otp
+          ref: v0.1.0
+          path: vernam-otp
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/camera-entropy
+          ref: v0.1.0
+          path: camera-entropy
+      # Licences (deny.toml allow list), RustSec advisories, bans and sources.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          manifest-path: vernam/Cargo.toml
+
+  bindings:
+    # The committed bindings are generated on macOS (crates/vernam-ffi/scripts), so the drift
+    # check runs there too.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: vernam
+      # vernam-otp and camera-entropy are their own repositories, path dependencies of vernam-ffi
+      # at ../vernam-otp and ../camera-entropy beside this checkout.
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/vernam-otp
+          ref: v0.1.0
+          path: vernam-otp
+      - uses: actions/checkout@v4
+        with:
+          repository: andrewschreiber/camera-entropy
+          ref: v0.1.0
+          path: camera-entropy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vernam
+      - name: Regenerate the Kotlin and Swift bindings and diff them
+        run: scripts/check-bindings.sh

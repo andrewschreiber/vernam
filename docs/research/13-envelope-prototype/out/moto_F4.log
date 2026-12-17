@@ -1,0 +1,20 @@
+g0 0.14737758229986592 step 1 gain [0.11053318672489944, 0.1842219778748324] floors [4.0] smax 49.92625 rho 0.02 threads 2
+  H(rigorous if stopped now) 0.1311
+round 1: 512 boxes, 14142 pair evals, done 228 (forced 0), next 568, 5s, H(grid) 0.832
+  H(rigorous if stopped now) 0.2650
+round 2: 568 boxes, 20132 pair evals, done 426 (forced 0), next 740, 7s, H(grid) 0.780
+  H(rigorous if stopped now) 0.5366
+round 3: 740 boxes, 46245 pair evals, done 976 (forced 0), next 380, 13s, H(grid) 0.731
+  H(rigorous if stopped now) 0.6003
+round 4: 380 boxes, 57027 pair evals, done 1248 (forced 0), next 216, 16s, H(grid) 0.728
+  H(rigorous if stopped now) 0.6084
+round 5: 216 boxes, 62605 pair evals, done 1410 (forced 0), next 108, 18s, H(grid) 0.728
+  H(rigorous if stopped now) 0.6723
+round 6: 108 boxes, 65385 pair evals, done 1494 (forced 0), next 48, 19s, H(grid) 0.728
+  H(rigorous if stopped now) 0.6765
+round 7: 48 boxes, 66069 pair evals, done 1526 (forced 0), next 32, 19s, H(grid) 0.728
+  H(rigorous if stopped now) 0.6815
+round 8: 32 boxes, 66449 pair evals, done 1546 (forced 0), next 24, 19s, H(grid) 0.728
+  H(rigorous if stopped now) 0.7141
+round 9: 24 boxes, 67081 pair evals, done 1570 (forced 0), next 0, 19s, H(grid) 0.728
+floor 4: H(grid points) 0.7276  H(rigorous, before p0/decode) 0.7141

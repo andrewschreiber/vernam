@@ -1,0 +1,637 @@
+{
+ "source": "Golden vectors for vernam-push. Taken from the iOS client (vernam-ios branch vernam, SignalServiceKit/Vernam/Push/VernamPushClients.swift and VernamPush.swift, 2026-12-09) and the Android client (vernam-android-signal vernam/src/main/java/chat/vernam/push/VernamPush.kt and VernamPushContractTest.kt; Molly MollySocket.kt and MollySocketRepository.kt). Bodies compare as JSON values: Swift's JSONEncoder writes '/' as '\\/', which is the same JSON. Errors use vernam-push's serde form.",
+ "server_url": [
+  {
+   "input": " https://molly.example.org/ ",
+   "allow_insecure_localhost": false,
+   "ok": "https://molly.example.org"
+  },
+  {
+   "input": "https://molly.example.org/ms/",
+   "allow_insecure_localhost": false,
+   "ok": "https://molly.example.org/ms"
+  },
+  {
+   "input": "https://Molly.Example.org:8443/ms",
+   "allow_insecure_localhost": false,
+   "ok": "https://Molly.Example.org:8443/ms"
+  },
+  {
+   "input": "http://molly.example.org",
+   "allow_insecure_localhost": false,
+   "err": "NotHttps"
+  },
+  {
+   "input": "http://molly.example.org",
+   "allow_insecure_localhost": true,
+   "err": "NotHttps"
+  },
+  {
+   "input": "http://localhost:8080",
+   "allow_insecure_localhost": true,
+   "ok": "http://localhost:8080"
+  },
+  {
+   "input": "http://127.0.0.1:8080/",
+   "allow_insecure_localhost": true,
+   "ok": "http://127.0.0.1:8080"
+  },
+  {
+   "input": "http://localhost:8080",
+   "allow_insecure_localhost": false,
+   "err": "NotHttps"
+  },
+  {
+   "input": "ftp://molly.example.org",
+   "allow_insecure_localhost": false,
+   "err": "NotHttps"
+  },
+  {
+   "input": "https://user:pw@molly.example.org",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "https://molly.example.org/?x=1",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "https://molly.example.org/?",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "https://molly.example.org/#top",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "https://molly example.org",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "molly.example.org",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  },
+  {
+   "input": "",
+   "allow_insecure_localhost": false,
+   "err": "BadUrl"
+  }
+ ],
+ "is_hosted": [
+  {
+   "url": "https://molly.vernam.example",
+   "hosted": "https://molly.vernam.example",
+   "expect": true
+  },
+  {
+   "url": "https://MOLLY.VERNAM.EXAMPLE/",
+   "hosted": "https://molly.vernam.example",
+   "expect": true
+  },
+  {
+   "url": "https://molly.vernam.example.:443/ms?x=1",
+   "hosted": "https://molly.vernam.example",
+   "expect": true
+  },
+  {
+   "url": "molly.vernam.example",
+   "hosted": "https://molly.vernam.example",
+   "expect": true
+  },
+  {
+   "url": "https://molly.example.org",
+   "hosted": "https://molly.vernam.example",
+   "expect": false
+  },
+  {
+   "url": "",
+   "hosted": "https://molly.vernam.example",
+   "expect": false
+  }
+ ],
+ "link_build": [
+  {
+   "url": "http://molly.example.org",
+   "vapid": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+   "err": "NotHttps"
+  },
+  {
+   "url": "https://molly.example.org",
+   "vapid": "short",
+   "err": "BadVapid"
+  },
+  {
+   "url": " https://molly.example.org/ms ",
+   "vapid": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+   "ok": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=webserver&url=https%3A%2F%2Fmolly.example.org%2Fms"
+  },
+  {
+   "url": "https://molly.example.org/ms/",
+   "vapid": " BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB ",
+   "ok": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=webserver&url=https%3A%2F%2Fmolly.example.org%2Fms%2F"
+  },
+  {
+   "url": "https://molly.example.org",
+   "vapid": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
+   "err": "BadVapid"
+  }
+ ],
+ "link_parse": [
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=webserver&url=https%3A%2F%2Fmolly.example.org%2Fms",
+   "expect": {
+    "type": "webserver",
+    "vapid": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "url": "https://molly.example.org/ms"
+   }
+  },
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=airgapped",
+   "expect": {
+    "type": "airgapped",
+    "vapid": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+   }
+  },
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=webserver&url=http%3A%2F%2Fmolly.example.org",
+   "expect": null
+  },
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=webserver",
+   "expect": null
+  },
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=airgapped",
+   "expect": null
+  },
+  {
+   "text": "mollysocket://other?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=airgapped",
+   "expect": null
+  },
+  {
+   "text": "https://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=airgapped",
+   "expect": null
+  },
+  {
+   "text": "mollysocket://link?vapid=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB&type=carrier-pigeon",
+   "expect": null
+  }
+ ],
+ "gateway_register_request": [
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "request": {
+    "method": "POST",
+    "url": "https://push.example.org/v1/register",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body": {
+     "apns_token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+     "topic": "chat.vernam.signal",
+     "environment": "sandbox"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org/gw//",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "production"
+   },
+   "request": {
+    "method": "POST",
+    "url": "https://push.example.org/gw/v1/register",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body": {
+     "apns_token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+     "topic": "chat.vernam.signal",
+     "environment": "production"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "fcm",
+    "token": "fcmtoken:APA91bxxxxxxxxxxxxxxxxxxxx",
+    "app_id": "chat.vernam.android"
+   },
+   "request": {
+    "method": "POST",
+    "url": "https://push.example.org/v1/register",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body": {
+     "fcm_token": "fcmtoken:APA91bxxxxxxxxxxxxxxxxxxxx",
+     "app_id": "chat.vernam.android"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "unified_push",
+    "endpoint": "https://up.example.org/x"
+   },
+   "err": {
+    "NotConfigured": {
+     "what": "a push gateway (UnifiedPush posts to the distributor directly)"
+    }
+   }
+  }
+ ],
+ "gateway_register_parse": [
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "ok": {
+    "endpoint": "https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "delete_token": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 200,
+   "body": "{\"endpoint\": \"https://PUSH.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "ok": {
+    "endpoint": "https://PUSH.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "delete_token": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org/gw",
+   "provider": {
+    "kind": "fcm",
+    "token": "fcmtoken:APA91bxxxxxxxxxxxxxxxxxxxx",
+    "app_id": "chat.vernam.android"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://push.example.org/gw/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "ok": {
+    "endpoint": "https://push.example.org/gw/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "delete_token": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://evil.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"http://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://push.example.org/other/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://push.example.org/push/\", \"delete_token\": \"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD\"}",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "{\"endpoint\": \"https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\", \"delete_token\": \"\"}",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 201,
+   "body": "not json",
+   "err": {
+    "BadResponse": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 429,
+   "body": "{\"error\":\"rate limited\"}",
+   "err": {
+    "RateLimited": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "gateway_url": "https://push.example.org",
+   "provider": {
+    "kind": "apns",
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa01",
+    "topic": "chat.vernam.signal",
+    "environment": "sandbox"
+   },
+   "status": 400,
+   "body": "{\"error\":\"topic not allowed\"}",
+   "err": {
+    "Http": {
+     "service": "Gateway",
+     "status": 400
+    }
+   }
+  }
+ ],
+ "gateway_delete_request": [
+  {
+   "gateway_url": "https://push.example.org/",
+   "endpoint": "https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "delete_token": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+   "request": {
+    "method": "DELETE",
+    "url": "https://push.example.org/v1/register/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "headers": [
+     [
+      "Authorization",
+      "Bearer DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+     ]
+    ],
+    "body": null
+   }
+  }
+ ],
+ "gateway_delete_parse": [
+  {
+   "status": 204,
+   "ok": true
+  },
+  {
+   "status": 200,
+   "ok": true
+  },
+  {
+   "status": 404,
+   "ok": true
+  },
+  {
+   "status": 410,
+   "ok": true
+  },
+  {
+   "status": 429,
+   "err": {
+    "RateLimited": {
+     "service": "Gateway"
+    }
+   }
+  },
+  {
+   "status": 401,
+   "err": {
+    "Http": {
+     "service": "Gateway",
+     "status": 401
+    }
+   }
+  }
+ ],
+ "mollysocket_discover_request": [
+  {
+   "url": "https://molly.example.org/",
+   "request": {
+    "method": "GET",
+    "url": "https://molly.example.org/discover",
+    "headers": [],
+    "body": null
+   }
+  }
+ ],
+ "mollysocket_discover_parse": [
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"version\":\"1.7.1\"}}",
+   "ok": "1.7.1"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{}}",
+   "err": {
+    "BadResponse": {
+     "service": "MollySocket"
+    }
+   }
+  },
+  {
+   "status": 200,
+   "body": "<html>",
+   "err": {
+    "BadResponse": {
+     "service": "MollySocket"
+    }
+   }
+  },
+  {
+   "status": 502,
+   "body": "",
+   "err": {
+    "Http": {
+     "service": "MollySocket",
+     "status": 502
+    }
+   }
+  }
+ ],
+ "mollysocket_connection_request": [
+  {
+   "url": "https://molly.example.org",
+   "device": {
+    "aci": "9d0652a3-dcc3-4d11-975f-74d61598733f",
+    "device_id": 3,
+    "password": "cGFzc3dvcmRwYXNzd29yZA==",
+    "mollysocket_url": "https://molly.example.org",
+    "created_here": true
+   },
+   "endpoint": "https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "ping": true,
+   "request": {
+    "method": "POST",
+    "url": "https://molly.example.org/",
+    "headers": [
+     [
+      "Content-Type",
+      "application/json"
+     ]
+    ],
+    "body": {
+     "uuid": "9d0652a3-dcc3-4d11-975f-74d61598733f",
+     "device_id": 3,
+     "password": "cGFzc3dvcmRwYXNzd29yZA==",
+     "endpoint": "https://push.example.org/push/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "ping": true
+    }
+   }
+  }
+ ],
+ "mollysocket_status_parse": [
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"ok\",\"version\":\"1.7.1\"}}",
+   "ok": "ok"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"forbidden\",\"version\":\"1.7.1\"}}",
+   "ok": "forbidden"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"internal_error\",\"version\":\"1.7.1\"}}",
+   "ok": "internal_error"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"invalid_uuid\",\"version\":\"1.7.1\"}}",
+   "ok": "invalid_uuid"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"invalid_endpoint\",\"version\":\"1.7.1\"}}",
+   "ok": "invalid_endpoint"
+  },
+  {
+   "status": 403,
+   "body": "{\"mollysocket\":{\"status\":\"forbidden\",\"version\":\"1.7.1\"}}",
+   "ok": "forbidden"
+  },
+  {
+   "status": 200,
+   "body": "{\"mollysocket\":{\"status\":\"weird\",\"version\":\"9\"}}",
+   "err": {
+    "MollySocket": {
+     "status": "weird"
+    }
+   }
+  },
+  {
+   "status": 500,
+   "body": "oops",
+   "err": {
+    "Http": {
+     "service": "MollySocket",
+     "status": 500
+    }
+   }
+  },
+  {
+   "status": 200,
+   "body": "oops",
+   "err": {
+    "BadResponse": {
+     "service": "MollySocket"
+    }
+   }
+  }
+ ]
+}

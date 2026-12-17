@@ -1,0 +1,8 @@
+target
+**/target
+.git
+deploy
+docs
+**/*.p8
+**/secrets/*.json
+**/.env

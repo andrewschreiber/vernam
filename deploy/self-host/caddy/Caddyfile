@@ -1,0 +1,16 @@
+{
+	# No request is logged anywhere. Caddy writes no access log unless told to, but its
+	# default logger still writes an `http.log.error` entry when a handler fails (gateway
+	# down, body over max_size). That entry holds the client IP, the headers and the URI,
+	# and for a push the URI is /push/<endpoint id>. Checked on caddy:2.10 (2026-12-06):
+	# with this exclude, a 502 from reverse_proxy writes no line with remote_ip or the URI.
+	# Caddy's own events (certificates, config) are still logged.
+	log default {
+		output stderr
+		exclude http.log http.handlers.reverse_proxy
+	}
+}
+
+# One file per site. molly.caddy is always mounted; push.caddy only with your own gateway
+# (docker-compose.gateway.yml, Mode A).
+import /etc/caddy/sites/*.caddy

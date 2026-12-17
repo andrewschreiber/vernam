@@ -1,0 +1,6 @@
+{$MOLLY_DOMAIN} {
+	# MollySocket's Prometheus metrics stay private.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+	reverse_proxy mollysocket:8020
+}

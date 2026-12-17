@@ -1,0 +1,10 @@
+g0 0.14737758229986592 step 1 gain [0.11053318672489944, 0.1842219778748324] floors [16.0] smax 49.92625 rho 0.05 threads 2
+round 1: 1024 boxes, 1024 pair evals, done 0 (forced 0), next 2048, 0s, H(grid) 1.906
+round 2: 2048 boxes, 3072 pair evals, done 0 (forced 0), next 4096, 0s, H(grid) 1.887
+round 3: 4096 boxes, 7168 pair evals, done 0 (forced 0), next 8192, 1s, H(grid) 1.845
+round 4: 8192 boxes, 15360 pair evals, done 0 (forced 0), next 16384, 1s, H(grid) 1.811
+round 5: 16384 boxes, 31744 pair evals, done 0 (forced 0), next 32768, 3s, H(grid) 1.807
+round 6: 32768 boxes, 64512 pair evals, done 0 (forced 0), next 65536, 5s, H(grid) 1.790
+round 7: 65536 boxes, 130048 pair evals, done 0 (forced 0), next 131072, 10s, H(grid) 1.774
+round 8: 131072 boxes, 261120 pair evals, done 0 (forced 0), next 262144, 19s, H(grid) 1.766
+round 9: 262144 boxes, 523264 pair evals, done 0 (forced 0), next 524288, 41s, H(grid) 1.754

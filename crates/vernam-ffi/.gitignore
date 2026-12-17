@@ -1,0 +1,3 @@
+# Build outputs of scripts/build-android.sh and scripts/build-ios.sh (binaries, not committed).
+/bindings/android/
+/bindings/ios/

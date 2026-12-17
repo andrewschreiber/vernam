@@ -1,0 +1,8 @@
+[bindings.kotlin]
+package_name = "chat.vernam.ffi"
+cdylib_name = "vernam_ffi"
+
+[bindings.swift]
+module_name = "VernamFfi"
+ffi_module_name = "VernamFfiFFI"
+ffi_module_filename = "VernamFfiFFI"

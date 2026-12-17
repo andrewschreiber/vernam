@@ -1,0 +1,56 @@
+// Vernam hosted push gateway on Cloudflare Workers + Containers. Deploy with ./deploy.sh, not plain
+// `wrangler deploy`: the script builds the gateway base image for the current commit and
+// writes wrangler.generated.jsonc (this file plus the image tags). README.md has the details.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vernam-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "push.vernam.chat", "custom_domain": true }
+  ],
+  "triggers": { "crons": ["* * * * *"] },
+  "containers": [
+    {
+      "name": "vernam-push-gateway",
+      "class_name": "PushGateway",
+      "image": "./containers/push-gateway.Dockerfile",
+      "image_build_context": "./containers",
+      "image_vars": { "BASE": "@GATEWAY_BASE@" },
+      "instance_type": "lite",
+      "max_instances": 1,
+      "rollout_active_grace_period": 30
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "GATEWAY", "class_name": "PushGateway" }
+    ]
+  },
+  // v2 (2026-12-11): the hosted MollySocket is gone (README.md, "No hosted MollySocket").
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PushGateway", "MollySocket"] },
+    { "tag": "v2", "deleted_classes": ["MollySocket"] }
+  ],
+  "r2_buckets": [{ "binding": "STATE", "bucket_name": "vernam-push-state" }],
+  "vars": {
+    "GATEWAY_HOST": "push.vernam.chat",
+    // No APNs key or Firebase project yet: accept pushes, contact neither provider.
+    "PUSH_GATEWAY_DRY_RUN": "true",
+    // Both bundle prefixes while the im.vernam -> chat.vernam rename lands.
+    "PUSH_GATEWAY_ALLOWED_TOPICS": "[\"chat.vernam.signal\",\"im.vernam.signal\"]",
+    "PUSH_GATEWAY_ALLOWED_APP_IDS": "[\"chat.vernam.android\",\"im.vernam.android\"]",
+    "PUSH_GATEWAY_RETENTION_DAYS": "180",
+    // GET /source (AGPL-3.0 section 13). The crate's built-in default is the same workspace
+    // `repository` (since 2026-12-17); set here explicitly for builds that predate it.
+    "PUSH_GATEWAY_SOURCE_URL": "https://github.com/andrewschreiber/vernam"
+  },
+  // Container stdout goes to Workers Logs (7 days). No invocation logs: they would record
+  // request URLs, and /push/<id> is a credential.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  }
+}

@@ -1,0 +1,12 @@
+/target
+*.p8
+# Push gateway keys (APNs .p8, FCM service-account JSON): only the folder is in git.
+deploy/**/secrets/*
+!deploy/**/secrets/.gitkeep
+*.vpad
+*.vpadx
+.env
+deploy/**/data/
+
+# Build output of the doc 13 prototype (its own Cargo project, not a workspace member).
+docs/research/13-envelope-prototype/envbb/target

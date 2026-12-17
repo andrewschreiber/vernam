@@ -1,0 +1,48 @@
+# Mode A: your own push-gateway, added on top of docker-compose.yml.
+# Needs your own app: an iOS bundle id and APNs key, and/or an Android package name and a
+# Firebase service-account key. See README.md.
+
+services:
+  caddy:
+    environment:
+      PUSH_DOMAIN: ${PUSH_DOMAIN:?set PUSH_DOMAIN in .env (Mode A)}
+    volumes:
+      - ./caddy/push.caddy:/etc/caddy/sites/push.caddy:ro
+    networks:
+      default:
+        # MollySocket posts to https://$PUSH_DOMAIN. The alias keeps that request on the
+        # compose network (no hairpin NAT) while TLS still verifies against Caddy's cert.
+        # Only in Mode A: in Mode B this name would capture the public gateway's host.
+        aliases:
+          - ${PUSH_DOMAIN}
+
+  push-gateway:
+    build:
+      context: ../..
+      dockerfile: services/push-gateway/Dockerfile
+    image: vernam/push-gateway:local
+    restart: unless-stopped
+    volumes:
+      - gateway-data:/data
+      # The folder, not the file: a missing file mount makes Docker create a root-owned
+      # directory named apns.p8. secrets/ is in git (its contents are not), so it exists and
+      # stays yours.
+      - ./secrets:/run/secrets:ro
+    environment:
+      PUSH_GATEWAY_PUBLIC_URL: https://${PUSH_DOMAIN}
+      PUSH_GATEWAY_DB: /data/push-gateway.sqlite
+      PUSH_GATEWAY_APNS_KEY_FILE: /run/secrets/apns.p8
+      PUSH_GATEWAY_APNS_KEY_ID: ${APNS_KEY_ID:-}
+      PUSH_GATEWAY_APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      # APNs is on when APNS_KEY_ID or APNS_TEAM_ID is set; it then needs a topic.
+      PUSH_GATEWAY_ALLOWED_TOPICS: '["${APNS_TOPIC:-}"]'
+      # FCM is on when FCM_SERVICE_ACCOUNT_FILE is set; it then needs the package name.
+      PUSH_GATEWAY_FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
+      PUSH_GATEWAY_ALLOWED_APP_IDS: '["${FCM_APP_ID:-}"]'
+      PUSH_GATEWAY_VAPID_KEYS: '["${MOLLY_VAPID_PUBKEY:-}"]'
+      PUSH_GATEWAY_DRY_RUN: ${PUSH_GATEWAY_DRY_RUN:-false}
+      PUSH_GATEWAY_RETENTION_DAYS: ${PUSH_GATEWAY_RETENTION_DAYS:-0}
+      RUST_LOG: info
+
+volumes:
+  gateway-data:

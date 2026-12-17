@@ -1,0 +1,13 @@
+{$PUSH_DOMAIN} {
+	# Only the gateway's own routes. Everything else is 404.
+	@gateway path /v1/register /v1/register/* /push/* /health /source
+	handle @gateway {
+		request_body {
+			max_size 8KB
+		}
+		reverse_proxy push-gateway:8080
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vernam-transfer",
+    "crates/vernam-optical",
+    "crates/vernam-ffi",
+    "crates/vernam-node",
+    "crates/vernam-push",
+    "services/push-gateway",
+]
+
+[workspace.package]
+edition = "2021"
+license = "AGPL-3.0-only"
+repository = "https://github.com/andrewschreiber/vernam"
+rust-version = "1.85"
+
+# Safe Rust only. vernam-ffi and vernam-node are the exceptions: the glue that UniFFI and
+# napi-rs generate contains unsafe blocks, so those crates do not inherit these lints.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# The optical codec's tests run a camera simulator over full frames: optimise that crate
+# (and its test targets) even in test builds, or the impairment tests take minutes.
+[profile.dev.package.vernam-optical]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

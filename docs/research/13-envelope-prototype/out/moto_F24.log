@@ -1,0 +1,70 @@
+g0 0.14737758229986592 step 1 gain [0.11053318672489944, 0.1842219778748324] floors [24.0] smax 49.92625 rho 0.02 threads 2
+  H(rigorous if stopped now) 0.9954
+round 1: 512 boxes, 512 pair evals, done 0 (forced 0), next 1024, 0s, H(grid) 2.012
+  H(rigorous if stopped now) 1.2469
+round 2: 1024 boxes, 1536 pair evals, done 0 (forced 0), next 2048, 1s, H(grid) 2.005
+  H(rigorous if stopped now) 1.4554
+round 3: 2048 boxes, 4592 pair evals, done 133 (forced 0), next 3830, 3s, H(grid) 1.999
+  H(rigorous if stopped now) 1.5719
+round 4: 3830 boxes, 12713 pair evals, done 881 (forced 0), next 6164, 7s, H(grid) 1.996
+  H(rigorous if stopped now) 1.7201
+round 5: 6164 boxes, 108643 pair evals, done 4540 (forced 0), next 5010, 54s, H(grid) 1.994
+  H(rigorous if stopped now) 1.7383
+round 6: 5010 boxes, 180892 pair evals, done 7944 (forced 0), next 3212, 83s, H(grid) 1.993
+  H(rigorous if stopped now) 1.7253
+round 7: 3212 boxes, 260714 pair evals, done 9999 (forced 0), next 2314, 127s, H(grid) 1.986
+  H(rigorous if stopped now) 1.7331
+round 8: 2314 boxes, 310066 pair evals, done 11685 (forced 0), next 1256, 145s, H(grid) 1.979
+  H(rigorous if stopped now) 1.7272
+round 9: 1256 boxes, 320064 pair evals, done 12345 (forced 0), next 1192, 149s, H(grid) 1.977
+  H(rigorous if stopped now) 1.7152
+round 10: 1192 boxes, 326319 pair evals, done 12890 (forced 0), next 1294, 151s, H(grid) 1.977
+  H(rigorous if stopped now) 1.7157
+round 11: 1294 boxes, 333779 pair evals, done 13559 (forced 0), next 1250, 153s, H(grid) 1.975
+  H(rigorous if stopped now) 1.7148
+round 12: 1250 boxes, 341178 pair evals, done 14242 (forced 0), next 1134, 155s, H(grid) 1.972
+  H(rigorous if stopped now) 1.7048
+round 13: 1134 boxes, 349018 pair evals, done 14875 (forced 0), next 1002, 158s, H(grid) 1.971
+  H(rigorous if stopped now) 1.7021
+round 14: 1002 boxes, 354192 pair evals, done 15436 (forced 0), next 882, 160s, H(grid) 1.971
+  H(rigorous if stopped now) 1.7088
+round 15: 882 boxes, 358758 pair evals, done 15894 (forced 0), next 848, 162s, H(grid) 1.971
+  H(rigorous if stopped now) 1.7051
+round 16: 848 boxes, 363195 pair evals, done 16352 (forced 0), next 780, 164s, H(grid) 1.971
+  H(rigorous if stopped now) 1.7152
+round 17: 780 boxes, 366496 pair evals, done 16799 (forced 0), next 666, 165s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7194
+round 18: 666 boxes, 370526 pair evals, done 17163 (forced 0), next 604, 166s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7204
+round 19: 604 boxes, 374144 pair evals, done 17469 (forced 0), next 596, 167s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7223
+round 20: 596 boxes, 376358 pair evals, done 17788 (forced 0), next 554, 168s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7269
+round 21: 554 boxes, 379431 pair evals, done 18085 (forced 0), next 514, 169s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7196
+round 22: 514 boxes, 382562 pair evals, done 18362 (forced 0), next 474, 170s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7340
+round 23: 474 boxes, 385743 pair evals, done 18628 (forced 0), next 416, 171s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7395
+round 24: 416 boxes, 389346 pair evals, done 18853 (forced 0), next 382, 172s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7385
+round 25: 382 boxes, 393545 pair evals, done 19078 (forced 0), next 314, 173s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7291
+round 26: 314 boxes, 396202 pair evals, done 19249 (forced 0), next 286, 174s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7267
+round 27: 286 boxes, 398647 pair evals, done 19395 (forced 0), next 280, 175s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7238
+round 28: 280 boxes, 401514 pair evals, done 19538 (forced 0), next 274, 175s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7351
+round 29: 274 boxes, 403650 pair evals, done 19691 (forced 0), next 242, 176s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7523
+round 30: 242 boxes, 406562 pair evals, done 19814 (forced 0), next 238, 177s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7564
+round 31: 238 boxes, 410993 pair evals, done 19984 (forced 0), next 136, 178s, H(grid) 1.970
+  H(rigorous if stopped now) 1.7468
+round 32: 136 boxes, 413450 pair evals, done 20065 (forced 0), next 110, 178s, H(grid) 1.970
+  H(rigorous if stopped now) 1.9197
+round 33: 110 boxes, 417046 pair evals, done 20137 (forced 0), next 76, 179s, H(grid) 1.970
+  H(rigorous if stopped now) 1.9498
+round 34: 76 boxes, 420952 pair evals, done 20213 (forced 2), next 0, 180s, H(grid) 1.970
+floor 24: H(grid points) 1.9704  H(rigorous, before p0/decode) 1.9494

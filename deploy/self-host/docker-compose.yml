@@ -1,0 +1,51 @@
+# Vernam push stack, base: MollySocket (upstream, unchanged) + Caddy (TLS).
+# Step-by-step: README.md in this folder. Copy example.env to .env first.
+#
+# Mode B (public gateway): this file alone. MollySocket pushes to the public gateway.
+# Mode A (your own gateway): this file + docker-compose.gateway.yml. Set
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.gateway.yml in .env (example.env does).
+#
+#   Signal server <-ws- MollySocket --POST--> https://<gateway>/push/<id> --> push-gateway --> APNs
+#   Vernam app --register linked device--> https://$MOLLY_DOMAIN/
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MOLLY_DOMAIN: ${MOLLY_DOMAIN:?set MOLLY_DOMAIN in .env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/molly.caddy:/etc/caddy/sites/molly.caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        aliases:
+          - ${MOLLY_DOMAIN}
+
+  mollysocket:
+    image: ghcr.io/mollyim/mollysocket:1
+    restart: unless-stopped
+    command: server
+    working_dir: /data
+    volumes:
+      - mollysocket-data:/data
+    environment:
+      MOLLY_DB: /data/mollysocket.db
+      MOLLY_HOST: 0.0.0.0
+      MOLLY_PORT: "8020"
+      # Only push to the gateway. JSON array, no spaces.
+      MOLLY_ALLOWED_ENDPOINTS: ${MOLLY_ALLOWED_ENDPOINTS:?set MOLLY_ALLOWED_ENDPOINTS in .env}
+      MOLLY_ALLOWED_UUIDS: ${MOLLY_ALLOWED_UUIDS:-["*"]}
+      MOLLY_VAPID_PRIVKEY: ${MOLLY_VAPID_PRIVKEY:-}
+      RUST_LOG: warn
+
+volumes:
+  caddy-data:
+  caddy-config:
+  mollysocket-data:

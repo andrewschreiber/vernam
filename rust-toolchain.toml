@@ -1,0 +1,8 @@
+# Rust stable with the components CI uses. The channel is not pinned to a version on purpose:
+# the fork build scripts (crates/vernam-ffi/scripts/build-{android,ios}.sh) need the mobile
+# targets installed for whatever toolchain this file selects. Minimum versions are in Cargo.toml
+# (workspace 1.85, vernam-ffi 1.89).
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
