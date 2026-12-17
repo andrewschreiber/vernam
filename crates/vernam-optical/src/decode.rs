@@ -212,7 +212,7 @@ fn orient(img: &CameraImage<'_>, layout: &Layout, a: &[Anchor; 4]) -> Option<(Ho
             scores.push((score, hm));
         }
     }
-    scores.sort_by(|x, y| y.0.cmp(&x.0));
+    scores.sort_by_key(|x| std::cmp::Reverse(x.0));
     let best = scores.first()?;
     let runner = scores.get(1).map_or(0, |s| s.0);
     let need = (layout.pilots.len() * 3 / 4) as u32;

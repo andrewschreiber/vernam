@@ -412,8 +412,8 @@ fn linked_device_copy_with_an_existing_copy() {
 
 fn as_camera(img: &OpticalImage) -> OpticalCameraFrame {
     let mut data = Vec::with_capacity(img.rgba.len() / 4 * 3);
-    for px in img.rgba.chunks_exact(4) {
-        data.extend_from_slice(&px[..3]);
+    for &[r, g, b, _] in img.rgba.as_chunks::<4>().0 {
+        data.extend_from_slice(&[r, g, b]);
     }
     OpticalCameraFrame {
         width: img.width,

@@ -117,7 +117,7 @@ pub(crate) fn raw_frame(f: CameraFrame) -> Result<ent::RawFrame, EntropyError> {
     let mut samples = Vec::with_capacity(w * h);
     for y in 0..h {
         let r = &data[y * stride..y * stride + row];
-        samples.extend(r.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])));
+        samples.extend(r.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b)));
     }
     ent::RawFrame::new(
         f.width,

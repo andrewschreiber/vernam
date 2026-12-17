@@ -332,7 +332,7 @@ pub fn shoot(im: &Impair, frame: &RgbImage, next: Option<&RgbImage>, rng: &mut R
     }
     let mut rgb = vec![0u8; w * h * 3];
     let gamma = im.gamma as f32;
-    for (o, p) in rgb.chunks_exact_mut(3).zip(&lin) {
+    for (o, p) in rgb.as_chunks_mut::<3>().0.iter_mut().zip(&lin) {
         for q in 0..3 {
             let v = 255.0 * p[q].clamp(0.0, 1.0).powf(gamma) + (im.noise * rng.gauss()) as f32;
             o[q] = v.round().clamp(0.0, 255.0) as u8;

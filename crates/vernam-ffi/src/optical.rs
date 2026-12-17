@@ -235,8 +235,8 @@ fn camera_image(f: &OpticalCameraFrame) -> Result<vo::CameraImage<'_>, TransferE
 
 fn rgba(img: vo::RgbImage) -> OpticalImage {
     let mut out = Vec::with_capacity(img.data.len() / 3 * 4);
-    for px in img.data.chunks_exact(3) {
-        out.extend_from_slice(&[px[0], px[1], px[2], 255]);
+    for &[r, g, b] in img.data.as_chunks::<3>().0 {
+        out.extend_from_slice(&[r, g, b, 255]);
     }
     OpticalImage {
         width: img.width,

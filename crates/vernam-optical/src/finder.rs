@@ -194,7 +194,7 @@ fn merge(found: &mut Vec<Anchor>, a: Anchor) {
 /// The best four: most hits, similar module sizes, a convex quadrilateral.
 fn choose(mut found: Vec<Anchor>) -> Option<[Anchor; 4]> {
     found.retain(|a| a.hits >= 2);
-    found.sort_by(|a, b| b.hits.cmp(&a.hits));
+    found.sort_by_key(|a| std::cmp::Reverse(a.hits));
     found.truncate(7);
     let n = found.len();
     let mut best: Option<([Anchor; 4], u32)> = None;
